@@ -5,7 +5,7 @@ The receptionist books (mostly over the phone). The patient gets a WhatsApp/SMS 
 The receptionist screen updates live.
 
 ```
-backend/    Node + Express + PostgreSQL (≈540 lines incl. SQL)
+backend/    Node + Express + PostgreSQL (≈560 lines incl. SQL)
 frontend/   React receptionist screen (≈270 lines incl. CSS)
 docs/
   DESIGN.md        how it works, how it scales to 1,500 clinics, infra, cost, trade-offs

@@ -1,12 +1,10 @@
 // API for the receptionist screen (the single source of truth).
 const router = require("express").Router();
 const { pool, tx, notify, httpError } = require("../db");
-const { bookSlot } = require("../booking");
+const { bookSlot, nowIST } = require("../booking");
 const { queueMessage } = require("../messages");
 const { patientLink } = require("../token");
 const { openStream } = require("../events");
-
-const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 // Which statuses each new status may come from. Nothing comes back from "cancelled".
 const ALLOWED_FROM = {
@@ -21,7 +19,7 @@ const ALLOWED_FROM = {
 // Everything the screen needs for one day, in one request.
 router.get("/day", async (req, res) => {
   const clinicId = Number(req.query.clinicId) || 1;
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : todayIST();
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : nowIST().slice(0, 10);
   const q = (sql, params = [clinicId, day]) => pool.query(sql, params).then((r) => r.rows);
 
   const [clinics, doctors, appointments, [stats]] = await Promise.all([

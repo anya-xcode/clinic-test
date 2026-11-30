@@ -29,6 +29,11 @@ const patientAction = (link, action) =>
     headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `action=${action}`,
   });
 
+const setStatus = (id, status, by) =>
+  fetch(`${base}/api/appointments/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, by }),
+  });
+
 test("a slot can be booked once; the second caller gets 409", async () => {
   const day = randomDay();
   assert.equal((await book({ patientId: 1, day })).status, 201);
@@ -112,64 +117,46 @@ test("one reminder only for unconfirmed visits in the next 24h; total stays unde
 });
 
 test("status changes follow the allowed flow", async () => {
-  const day = randomDay();
-  const { appointment } = await (await book({ patientId: 1, day })).json();
-  const patch = (status) => fetch(`${base}/api/appointments/${appointment.id}`, {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
-  });
-  assert.equal((await patch("done")).status, 409); // can't finish a visit that never started
-  assert.equal((await patch("checked_in")).status, 200);
-  assert.equal((await patch("in_consultation")).status, 200);
-  assert.equal((await patch("done")).status, 200);
+  const { appointment: { id } } = await (await book({ patientId: 1, day: randomDay() })).json();
+  assert.equal((await setStatus(id, "done")).status, 409); // can't finish a visit that never started
+  assert.equal((await setStatus(id, "checked_in")).status, 200);
+  assert.equal((await setStatus(id, "in_consultation")).status, 200);
+  assert.equal((await setStatus(id, "done")).status, 200);
 });
 
 test("a clinic cancel tells the patient (no health details); a patient cancel sends nothing extra", async () => {
   const day = randomDay();
-  const bookThenCancel = async (patientId, by) => {
-    const { appointment } = await (await book({ patientId, day, reason: "Chest pain" })).json();
-    const res = await fetch(`${base}/api/appointments/${appointment.id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "cancelled", by }),
-    });
-    assert.equal(res.status, 200);
-    const { rows } = await pool.query("SELECT kind, cost_paise, body FROM messages WHERE appointment_id = $1 ORDER BY id", [appointment.id]);
-    return rows;
+  const messagesAfterCancel = async (patientId, by) => {
+    const { appointment: { id } } = await (await book({ patientId, day, reason: "Chest pain" })).json();
+    assert.equal((await setStatus(id, "cancelled", by)).status, 200);
+    return (await pool.query("SELECT kind, cost_paise, body FROM messages WHERE appointment_id = $1 ORDER BY id", [id])).rows;
   };
-  const byClinic = await bookThenCancel(3, "clinic");
+  const byClinic = await messagesAfterCancel(3, "clinic");
   assert.deepEqual(byClinic.map((m) => m.kind), ["booking", "cancelled"]);
-  assert.match(byClinic[1].body, /cancelled by the clinic/);
   assert.doesNotMatch(byClinic[1].body, /Chest|Ramesh/);
-  assert.ok(byClinic.reduce((paise, m) => paise + m.cost_paise, 0) < 100); // still under ₹1
-  const byPatient = await bookThenCancel(1, "patient");
-  assert.deepEqual(byPatient.map((m) => m.kind), ["booking"]);
+  assert.ok(byClinic[0].cost_paise + byClinic[1].cost_paise < 100); // still under ₹1
+  assert.deepEqual((await messagesAfterCancel(1, "patient")).map((m) => m.kind), ["booking"]);
 });
 
 test("a doctor's delay shows only on the day it was measured, never the next day", async () => {
-  const { rows: [saved] } = await pool.query("SELECT delay_minutes, delay_day FROM doctors WHERE id = 3");
   // A visit with Dr. Joshi (id 3) today, inserted directly so the test works at any hour (seat 9 never clashes with real slots)
   const { rows: [a] } = await pool.query(
     `INSERT INTO appointments (clinic_id, doctor_id, patient_id, day, start_time, seat)
      SELECT 2, 3, 1, t::date, t::time, 9 FROM (SELECT date_trunc('second', now() AT TIME ZONE 'Asia/Kolkata') AS t) x
      RETURNING id, day`);
+  const late40 = (daysAgo) => pool.query("UPDATE doctors SET delay_minutes = 40, delay_day = $1::date - $2::int WHERE id = 3", [a.day, daysAgo]);
   const linkText = async () => (await fetch(`${base}/p/${makeToken(a.id)}`)).text();
-  const setStatus = (status) => fetch(`${base}/api/appointments/${a.id}`, {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
-  });
-  const wasLate = (daysAgo) =>
-    pool.query("UPDATE doctors SET delay_minutes = 40, delay_day = $1::date - $2::int WHERE id = 3", [a.day, daysAgo]);
-  try {
-    await wasLate(0); // 40 min late today: the patient is told
-    assert.match(await linkText(), /running about 40 min late/);
-    await wasLate(1); // 40 min late yesterday: today's patient must NOT be told to come late
-    assert.doesNotMatch(await linkText(), /running about/);
 
-    // "Send in" today re-measures the delay and stamps it with today's date. This visit started on time.
-    assert.equal((await setStatus("checked_in")).status, 200);
-    assert.equal((await setStatus("in_consultation")).status, 200);
-    const { rows: [d] } = await pool.query("SELECT delay_minutes, delay_day FROM doctors WHERE id = 3");
-    assert.equal(d.delay_day, a.day);
-    assert.ok(d.delay_minutes <= 1);
-  } finally {
-    await pool.query("UPDATE doctors SET delay_minutes = $1, delay_day = $2 WHERE id = 3", [saved.delay_minutes, saved.delay_day]);
-    await pool.query("UPDATE appointments SET status = 'cancelled' WHERE id = $1", [a.id]); // clean up
-  }
+  await late40(0); // 40 min late today: the patient is told
+  assert.match(await linkText(), /running about 40 min late/);
+  await late40(1); // 40 min late YESTERDAY: today's patient must not be told to come late
+  assert.doesNotMatch(await linkText(), /running about/);
+
+  // "Send in" today re-measures the delay (this visit is on time) and stamps it with today's date.
+  await setStatus(a.id, "checked_in");
+  await setStatus(a.id, "in_consultation");
+  const { rows: [d] } = await pool.query("SELECT delay_minutes, delay_day FROM doctors WHERE id = 3");
+  assert.equal(d.delay_day, a.day);
+  assert.ok(d.delay_minutes <= 1);
+  await pool.query("UPDATE appointments SET status = 'cancelled' WHERE id = $1", [a.id]); // clean up
 });

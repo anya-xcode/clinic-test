@@ -5,14 +5,12 @@ const { pool, notify } = require("../db");
 const { readToken } = require("../token");
 
 // Health data: we select ONLY what the patient needs. No patient name/phone, no reason, no specialty.
-// The doctor's delay counts only if it was measured on the day of this visit (delay_day), never a day before.
 async function findForPatient(id) {
   const { rows } = await pool.query(
-    `SELECT c.name AS clinic, d.name AS doctor, x.delay AS delay_minutes, a.day, to_char(a.start_time, 'HH24:MI') AS time,
-            a.status, a.day = (now() AT TIME ZONE 'Asia/Kolkata')::date AS is_today,
-            to_char(a.start_time + make_interval(mins => x.delay), 'HH24:MI') AS come_by
-     FROM appointments a JOIN clinics c ON c.id = a.clinic_id JOIN doctors d ON d.id = a.doctor_id,
-          LATERAL (SELECT CASE WHEN d.delay_day = a.day THEN d.delay_minutes ELSE 0 END AS delay) x
+    `SELECT c.name AS clinic, d.name AS doctor, d.delay_minutes, a.day, to_char(a.start_time, 'HH24:MI') AS time, a.status,
+            a.day = (now() AT TIME ZONE 'Asia/Kolkata')::date AND a.day = d.delay_day AS delay_today, -- never yesterday's delay
+            to_char(a.start_time + make_interval(mins => d.delay_minutes), 'HH24:MI') AS come_by
+     FROM appointments a JOIN clinics c ON c.id = a.clinic_id JOIN doctors d ON d.id = a.doctor_id
      WHERE a.id = $1`, [id]);
   return rows[0];
 }
@@ -38,7 +36,7 @@ function render(a) {
     <h1>${esc(a.clinic)}</h1>
     <p>${esc(a.doctor)}<br><b>${date}, ${a.time}</b></p>
     <p class="s">${STATUS_TEXT[a.status]}</p>
-    ${a.is_today && a.delay_minutes > 0 && canCancel
+    ${a.delay_today && a.delay_minutes > 0 && canCancel
       ? `<p class="d">The doctor is running about ${a.delay_minutes} min late. Please come by ${a.come_by}.</p>` : ""}
     ${canConfirm ? `<form method="post"><button name="action" value="confirm">Confirm / पक्का करें</button></form>` : ""}
     ${canCancel ? `<form method="post" onsubmit="return confirm('Cancel this visit?')">
