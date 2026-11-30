@@ -44,4 +44,4 @@ async function bookSlot({ doctorId, patientId, day, startTime, overbook, reason,
   });
 }
 
-module.exports = { bookSlot };
+module.exports = { bookSlot, nowIST };
