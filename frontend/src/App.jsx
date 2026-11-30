@@ -144,7 +144,7 @@ function Appointment({ a, onStatus }) {
         ))}
         {cancellable && <button className="ghost" onClick={() => onStatus(a.id, "cancelled", "patient")}>Patient cancelled</button>}
         {cancellable && (
-          <button className="ghost danger" onClick={() => confirm("The CLINIC is cancelling this visit?") && onStatus(a.id, "cancelled", "clinic")}>
+          <button className="ghost danger" onClick={() => confirm("The CLINIC is cancelling this visit? The patient will get a message.") && onStatus(a.id, "cancelled", "clinic")}>
             Clinic cancel
           </button>
         )}

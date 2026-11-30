@@ -46,7 +46,7 @@ Contention is only per `(doctor, day, time)`. Two different slots never block ea
 | No double booking unless doctor overbooks | §2 |
 | ₹8,000 phone on patchy data | Patient page is server-rendered HTML (~1 KB, no JS, no fonts, works on any browser). One request per action, then Post/Redirect/Get so a refresh can't repeat an action. The receptionist bundle (71 KB gz) is only for clinic PCs. |
 | Health data: minimum, nothing about the reason | The patient query selects only clinic, doctor, date, time, status and delay. `reason` is staff-only. **No specialty** on the link or in messages, because "Dr. X, Oncology" leaks the reason. `no-store`, `no-referrer` and `noindex` headers. GET never changes anything, since WhatsApp link previews fetch the URL. |
-| Messaging < ₹1 / appointment | At most 2 messages: the link at booking, plus **one** reminder 24 h before, only if still unconfirmed. ≈₹0.12 (WhatsApp utility) or ₹0.15 (DLT SMS) each, so the worst case is ₹0.30 and the expected cost is ≈₹0.18. The cap holds by construction: there are only 2 kinds, and `UNIQUE(appointment_id, kind)` lets each be sent once. Delay updates are free because they're on the link (pull, not push). |
+| Messaging < ₹1 / appointment | At most 3 messages: the link at booking, **one** reminder 24 h before (only if still unconfirmed), and a notice if the **clinic** cancels, so the patient doesn't travel for nothing. ≈₹0.12 (WhatsApp utility) or ₹0.15 (DLT SMS) each, so the worst case is ₹0.45 and the expected cost is ≈₹0.18 (clinic cancels are rare). The cap holds by construction: there are only 3 kinds, and `UNIQUE(appointment_id, kind)` lets each be sent once. Delay updates are free because they're on the link (pull, not push). |
 
 ## 4. Holding at the 18-month target
 
@@ -83,7 +83,7 @@ Messaging: 70k/day × ≈₹0.18 ≈ ₹12,600/day. This is the real cost, which
 
 ## 6. Where a directive blocked an idea (trade-offs, stated openly)
 
-1. **More reminders / push delay alerts by SMS** would cut no-shows further. *Blocked by ₹1/appointment.* We send at most 2 messages, and the delay is shown on the link instead. Cost: a patient who never re-opens the link won't see a delay.
+1. **More reminders / push delay alerts by SMS** would cut no-shows further. *Blocked by ₹1/appointment.* We send at most 3 messages (the third only if the clinic cancels), and the delay is shown on the link instead. Cost: a patient who never re-opens the link won't see a delay.
 2. **OTP login on the patient link** would be safer. *Blocked by "no login"*, and each OTP costs an SMS. We use an unguessable signed link. Cost: anyone the link is forwarded to can confirm or cancel that one visit. Mitigation: they see almost nothing (no name or reason), cancelling is visible live to the clinic, and actions stop once the visit starts.
 3. **Reschedule from the link** (show free slots) is nicer UX. It would expose the doctor's schedule through an unauthenticated link and adds booking paths. We kept the link to confirm/cancel; to reschedule you cancel (the slot frees instantly) and call or re-book. Revisit later.
 4. **Show doctor specialty / visit type on the link.** *Blocked by health-data minimum.* Specialty implies the reason. The clinic name itself can still hint (e.g. an IVF centre), but the patient needs it to arrive. That residual leak is accepted and noted.

@@ -1,6 +1,7 @@
 // WhatsApp/SMS under ₹1 per appointment, by construction:
-// only 2 kinds of message (booking link + one reminder), and UNIQUE(appointment_id, kind) means each is sent
-// at most once. Worst case 2 × ₹0.15 = ₹0.30. Delay updates are free: they are shown on the link instead.
+// only 3 kinds of message (booking link, one reminder, and a notice if the CLINIC cancels), and
+// UNIQUE(appointment_id, kind) means each is sent at most once. Worst case 3 × ₹0.15 = ₹0.45.
+// Delay updates are free: they are shown on the link instead.
 const { pool } = require("./db");
 const { patientLink } = require("./token");
 
@@ -18,7 +19,9 @@ async function queueMessage(db, appointmentId, kind) {
 
   const channel = a.has_whatsapp ? "whatsapp" : "sms";
   // Minimum needed: clinic, doctor, time, link. No patient name, no reason for visit, no specialty.
-  const body = `${a.clinic}: visit with ${a.doctor} on ${a.day} at ${a.time}. Confirm or cancel: ${patientLink(a.id)}`;
+  const body = kind === "cancelled"
+    ? `${a.clinic}: sorry, your visit with ${a.doctor} on ${a.day} at ${a.time} is cancelled by the clinic. Please call us to rebook.`
+    : `${a.clinic}: visit with ${a.doctor} on ${a.day} at ${a.time}. Confirm or cancel: ${patientLink(a.id)}`;
   await db.query(
     `INSERT INTO messages (appointment_id, kind, channel, cost_paise, body)
      VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,

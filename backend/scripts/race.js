@@ -2,7 +2,8 @@
 // Usage: start the server, then `npm run race` (API_URL defaults to http://localhost:PORT from .env)
 const API = process.env.API_URL || `http://localhost:${process.env.PORT || 5000}`;
 const PEOPLE = Number(process.env.PEOPLE) || 200;
-const day = `2031-0${1 + Math.floor(Math.random() * 9)}-${10 + Math.floor(Math.random() * 18)}`;
+// Every run leaves its slot booked, so pick from ~2.8 million far-future days (2100-9899): a rerun never lands on a used one.
+const day = new Date(Date.UTC(2100 + Math.floor(Math.random() * 7800), 0, 1 + Math.floor(Math.random() * 365))).toISOString().slice(0, 10);
 const slot = { doctorId: 1, day, startTime: "11:00" };
 
 const book = (patientId) =>
