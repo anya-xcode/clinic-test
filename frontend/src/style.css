@@ -1,0 +1,42 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.4 system-ui, sans-serif; color: #1a1a1a; background: #f6f7f9; }
+button, input, select { font: inherit; padding: 6px 10px; border: 1px solid #ccd; border-radius: 6px; background: #fff; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; }
+.app { max-width: 980px; margin: 0 auto; padding: 16px; }
+.pad { padding: 16px; }
+
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+header h1 { font-size: 20px; margin: 0 auto 0 0; }
+.live { color: #0a7d4f; } .off { color: #b00020; }
+.error { background: #fde8e8; color: #b00020; padding: 8px; border-radius: 6px; }
+.muted { color: #666; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+.stats div { background: #fff; border-radius: 8px; padding: 10px; }
+.stats b { display: block; font-size: 20px; }
+.stats span { color: #666; font-size: 13px; }
+
+nav { display: flex; gap: 6px; flex-wrap: wrap; }
+nav .on { background: #1a1a1a; color: #fff; }
+nav small { color: #e67700; }
+.doctor-bar { color: #444; }
+
+.panel { background: #fff; border: 2px solid #0a7d4f; border-radius: 8px; padding: 12px; margin: 12px 0; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 16px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row input:first-child { flex: 1; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; }
+td { border-top: 1px solid #eee; padding: 6px 8px; vertical-align: top; }
+td.time { width: 64px; font-weight: 600; color: #444; }
+.appt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef; text-transform: capitalize; }
+.confirmed .badge, .done .badge { background: #e3f6ec; }
+.checked_in .badge, .in_consultation .badge { background: #fff4d6; }
+.no_show .badge { background: #fde8e8; }
+.actions { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.actions button { padding: 3px 8px; font-size: 13px; }
+.book { color: #0a7d4f; border-color: #0a7d4f; }
+.ghost { background: transparent; border-color: transparent; color: #555; }
+.danger { color: #b00020; }

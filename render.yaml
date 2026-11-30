@@ -1,0 +1,16 @@
+# One web service: builds the React app, then the Node server serves it + the API + patient links.
+services:
+  - type: web
+    name: clinic-appointments
+    runtime: node
+    region: singapore
+    buildCommand: cd frontend && npm ci && npm run build && cd ../backend && npm ci
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL      # e.g. Neon connection string (with ?sslmode=require)
+        sync: false
+      - key: PUBLIC_URL        # e.g. https://clinic-appointments.onrender.com (used in patient links)
+        sync: false
+      - key: LINK_SECRET
+        generateValue: true

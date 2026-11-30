@@ -1,0 +1,2 @@
+# Same line endings (LF) on Windows, macOS and Linux, so a Windows checkout doesn't show every line as changed.
+* text=auto eol=lf
