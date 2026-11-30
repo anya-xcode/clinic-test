@@ -2,7 +2,7 @@
 // while 200 receptionist screens load, and check the screen still loads well under 2 seconds.
 // Usage: start the server, then `npm run burst`
 const API = process.env.API_URL || `http://localhost:${process.env.PORT || 5000}`;
-const year = 2032 + Math.floor(Math.random() * 50); // fresh dates on every run
+const year = 2100 + Math.floor(Math.random() * 7800); // a fresh year on every run (2100-9899), so earlier runs never block these slots
 
 // 1,000 different slots: Dr. 1 and Dr. 2 have 16 slots a day (09:00-13:00, every 15 min), over 32 days.
 const slots = Array.from({ length: 1000 }, (_, i) => ({

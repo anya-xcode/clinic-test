@@ -10,6 +10,7 @@ frontend/   React receptionist screen (≈270 lines incl. CSS)
 docs/
   DESIGN.md        how it works, how it scales to 1,500 clinics, infra, cost, trade-offs
   INTERVIEW_QA.md  questions a senior engineer should expect on this project, with answers
+  DEMO.md          demo script: setup checklist, what to click and say in each step, fallbacks
 ```
 
 ## Run it
@@ -48,7 +49,7 @@ The same commands work in PowerShell or Command Prompt, with these differences:
 
 ```bash
 cd backend
-npm test        # 9 tests against real Postgres: double booking, overbooking, privacy, messages, reminders
+npm test        # 11 tests against real Postgres: double booking, overbooking, privacy, messages, reminders, delays
 npm run race    # LOAD DEMO: 200 people grab the same freed slot at once -> exactly 1 gets it
 npm run burst   # LOAD DEMO: 1,000 bookings + 200 screen loads at once -> screen p95 < 2 s
 ```
@@ -80,7 +81,7 @@ PASS: exactly one person got the slot.
 | No extra staff work, one source of truth | everything on one screen, live via SSE ([events.js](backend/src/events.js)). Doctor delay is computed from "Send in" |
 | ₹8,000 phone, patchy data | patient page is ~1 KB of HTML with no JavaScript. Idempotent retries |
 | Minimum health data | link page and messages contain clinic, doctor, date and time only. `reason` stays staff-only |
-| Messaging < ₹1 / appointment | at most 2 messages (≈₹0.12–0.15 each) capped by design: `UNIQUE(appointment_id, kind)` in [messages.js](backend/src/messages.js) |
+| Messaging < ₹1 / appointment | at most 3 messages (≈₹0.12–0.15 each: booking link, one reminder, a notice if the clinic cancels) capped by design: `UNIQUE(appointment_id, kind)` in [messages.js](backend/src/messages.js) |
 | Goals (no-shows, wait, clinic cancels) | measured live on the screen: `GET /api/day` stats |
 
 ## Deploy (free tier)

@@ -2,6 +2,7 @@
 const router = require("express").Router();
 const { pool, tx, notify, httpError } = require("../db");
 const { bookSlot } = require("../booking");
+const { queueMessage } = require("../messages");
 const { patientLink } = require("../token");
 const { openStream } = require("../events");
 
@@ -25,9 +26,10 @@ router.get("/day", async (req, res) => {
 
   const [clinics, doctors, appointments, [stats]] = await Promise.all([
     q("SELECT id, name FROM clinics ORDER BY id", []),
-    q(`SELECT id, name, slot_minutes, max_overbook, delay_minutes,
+    q(`SELECT id, name, slot_minutes, max_overbook,
+              CASE WHEN delay_day = $2 THEN delay_minutes ELSE 0 END AS delay_minutes, -- yesterday's delay is not today's
               to_char(day_start, 'HH24:MI') AS day_start, to_char(day_end, 'HH24:MI') AS day_end
-       FROM doctors WHERE clinic_id = $1 ORDER BY id`, [clinicId]),
+       FROM doctors WHERE clinic_id = $1 ORDER BY id`),
     q(`SELECT a.id, a.doctor_id, to_char(a.start_time, 'HH24:MI') AS time, a.seat, a.status, a.reason,
               p.name AS patient, p.phone
        FROM appointments a JOIN patients p ON p.id = a.patient_id
@@ -96,12 +98,16 @@ router.patch("/appointments/:id", async (req, res) => {
       [status, req.params.id, ALLOWED_FROM[status], by === "clinic" ? "clinic" : "patient"]);
     if (!a) throw httpError(409, `Can't change this appointment to "${status}" now`);
 
+    // The clinic cancelled, so the patient must be told, or they travel for nothing. (If the patient cancelled, they know.)
+    if (a.cancelled_by === "clinic") await queueMessage(db, a.id, "cancelled");
+
     // No extra staff work: "Send in" tells us how late the doctor is. Patients see it on their link.
+    // Only today's visits count, and the delay is stamped with today's date so it never carries over to tomorrow.
     if (status === "in_consultation") {
       await db.query(
-        `UPDATE doctors SET delay_minutes =
-           GREATEST(0, extract(epoch FROM (now() AT TIME ZONE 'Asia/Kolkata') - ($2::date + $3::time)) / 60)
-         WHERE id = $1`, [a.doctor_id, a.day, a.start_time]);
+        `UPDATE doctors SET delay_day = $2,
+           delay_minutes = GREATEST(0, extract(epoch FROM (now() AT TIME ZONE 'Asia/Kolkata') - ($2::date + $3::time)) / 60)
+         WHERE id = $1 AND $2::date = (now() AT TIME ZONE 'Asia/Kolkata')::date`, [a.doctor_id, a.day, a.start_time]);
     }
     await notify(db, a.clinic_id);
     return a;

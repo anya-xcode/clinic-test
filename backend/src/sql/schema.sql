@@ -13,8 +13,10 @@ CREATE TABLE IF NOT EXISTS doctors (
   day_start     TIME NOT NULL DEFAULT '09:00',
   day_end       TIME NOT NULL DEFAULT '13:00',
   max_overbook  INT  NOT NULL DEFAULT 0,   -- 0 = never overbook. Only the doctor's choice can raise it.
-  delay_minutes INT  NOT NULL DEFAULT 0    -- set automatically when a consultation starts late
+  delay_minutes INT  NOT NULL DEFAULT 0,   -- set automatically when a consultation starts late
+  delay_day     DATE                       -- the day delay_minutes was measured. It counts on that day only.
 );
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS delay_day DATE; -- for databases created before delay_day existed
 
 CREATE TABLE IF NOT EXISTS patients (
   id           SERIAL PRIMARY KEY,
@@ -56,7 +58,7 @@ CREATE INDEX IF NOT EXISTS appointments_unconfirmed ON appointments (day) WHERE 
 CREATE TABLE IF NOT EXISTS messages (
   id             SERIAL PRIMARY KEY,
   appointment_id INT  NOT NULL REFERENCES appointments(id),
-  kind           TEXT NOT NULL,              -- booking | reminder
+  kind           TEXT NOT NULL,              -- booking | reminder | cancelled (only when the clinic cancels)
   channel        TEXT NOT NULL,              -- whatsapp | sms
   cost_paise     INT  NOT NULL,
   body           TEXT NOT NULL,

@@ -88,7 +88,7 @@ Only screens of *that clinic* reload, and a clinic has 1–3 screens and ~1 even
 ## D. Messaging and the ₹1 budget
 
 **24. Walk me through the cost.**
-At most 2 messages per appointment: the link at booking, and one reminder ~24 h before, **only if still unconfirmed**. WhatsApp utility ≈ ₹0.12 and DLT SMS ≈ ₹0.15, so the worst case is ₹0.30 and the expected cost is ≈ ₹0.18. Live delay is shown on the link (free) instead of being pushed. No runtime check is needed: there are only 2 message kinds and `UNIQUE(appointment_id, kind)` allows each once, so ₹0.30 is the hard ceiling. A test checks it.
+At most 3 messages per appointment: the link at booking, one reminder ~24 h before **only if still unconfirmed**, and a notice **only if the clinic cancels** (a patient who cancelled already knows). WhatsApp utility ≈ ₹0.12 and DLT SMS ≈ ₹0.15, so the worst case is ₹0.45 and the expected cost is ≈ ₹0.18. Live delay is shown on the link (free) instead of being pushed. No runtime check is needed: there are only 3 message kinds and `UNIQUE(appointment_id, kind)` allows each once, so ₹0.45 is the hard ceiling. Tests check it.
 
 **25. Why write the message in the same transaction as the booking?**
 The outbox pattern. Booking and "message to send" commit together. If we called the WhatsApp API inside the request, a crash could book without notifying, or a provider timeout could slow bookings at peak. The worker sends it asynchronously.
@@ -141,7 +141,7 @@ Different users. Patients are on cheap phones and patchy data and do one action,
 Families share one phone in India. The receptionist searches by phone and picks the right person, or adds a new one.
 
 **39. How do you reduce waiting time without extra work for staff?**
-The receptionist already clicks "Send in". At that moment we compute how late the doctor is (`now − slot time`) and show "running ~20 min late, please come by 10:50" on every waiting patient's link. Patients wait at home, not in the clinic. We measure wait as `started_at − checked_in_at`.
+The receptionist already clicks "Send in". At that moment we compute how late the doctor is (`now − slot time`) and show "running ~20 min late, please come by 10:50" on every waiting patient's link. The delay is stamped with the day (`delay_day`), so yesterday's late finish never tells today's patients to come late. Patients wait at home, not in the clinic. We measure wait as `started_at − checked_in_at`.
 
 **40. How will you know the no-show goal is being met?**
 No-shows are a status, so the rate is `no_show / (done + no_show)` per clinic per week, shown on the screen. To prove the feature caused it, roll out to half the clinics first and compare.
