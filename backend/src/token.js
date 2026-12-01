@@ -4,7 +4,9 @@
 const crypto = require("crypto");
 
 const SECRET = process.env.LINK_SECRET || "dev-only-secret-change-me";
-const PUBLIC_URL = process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 5000}`;
+// On Vercel, the production domain is known automatically, so PUBLIC_URL is only needed for a custom domain.
+const VERCEL_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+const PUBLIC_URL = process.env.PUBLIC_URL || VERCEL_URL || `http://localhost:${process.env.PORT || 5000}`;
 
 const sign = (id) => crypto.createHmac("sha256", SECRET).update(String(id)).digest("base64url").slice(0, 22); // 132 bits
 

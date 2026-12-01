@@ -15,3 +15,5 @@ build/
 
 # OS files
 .DS_Store
+# Vercel CLI project link
+.vercel
