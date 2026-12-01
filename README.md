@@ -89,3 +89,14 @@ PASS: exactly one person got the slot.
 1. Create a Postgres database on [Neon](https://neon.tech) and copy its connection string.
 2. Push this repo to GitHub, then on [Render](https://render.com) choose **New → Blueprint**. It reads [render.yaml](render.yaml).
 3. Set `DATABASE_URL`, and set `PUBLIC_URL` to the Render URL. One service serves the API, the receptionist app and the patient links.
+
+### Or on Vercel
+
+[vercel.json](vercel.json) and [api/index.js](api/index.js) run the same Express app as a Vercel Function. Vercel's CDN serves the React app.
+
+1. Create a Neon database in **AWS Asia Pacific (Singapore)**, next to the function's `sin1` region. Copy the **direct** connection string (connection pooling off): live screen updates use `LISTEN`, which pooled connections don't support.
+2. On [Vercel](https://vercel.com), choose **Add New → Project** and import the repo. Keep the Root Directory as the repo root.
+3. Add `DATABASE_URL` (the direct string) and `LINK_SECRET` (`openssl rand -hex 32`). Patient links use the project's `.vercel.app` domain. Set `PUBLIC_URL` only for a custom domain.
+4. Deploy. The first request creates the tables and sample data.
+
+Limits on Vercel: each open receptionist screen keeps a function running (it reconnects every ~5 minutes), and the message worker runs only while a function instance is awake, so reminders wait until someone uses the app.

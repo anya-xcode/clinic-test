@@ -11,7 +11,9 @@ function openStream(req, res) {
   if (!screens.has(clinicId)) screens.set(clinicId, new Set());
   screens.get(clinicId).add(res);
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000); // stops proxies closing an idle connection
-  req.on("close", () => { clearInterval(ping); screens.get(clinicId).delete(res); });
+  // Vercel stops a function after 300 s. End the stream just before; the browser reconnects and reloads.
+  const limit = process.env.VERCEL ? setTimeout(() => res.end(), 280_000) : null;
+  res.on("close", () => { clearInterval(ping); clearTimeout(limit); screens.get(clinicId).delete(res); });
 }
 
 // Every server instance LISTENs. Whichever instance commits a change calls pg_notify (db.js);
